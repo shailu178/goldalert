@@ -1,0 +1,17 @@
+{
+  "name": "Gold Price Alert",
+  "short_name": "GoldAlert",
+  "description": "Real-time gold price tracker with custom alerts",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#0a0800",
+  "theme_color": "#c9a84c",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' fill='%230a0800'/><text y='140' font-size='140' text-anchor='middle' x='96'>🥇</text></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}

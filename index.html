@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#c9a84c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GoldAlert" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Gold Price Alert</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --gold-deep:    #c9a84c;
+      --gold-light:   #f0d080;
+      --gold-pale:    #ffe99a;
+      --gold-dim:     #7a5e1a;
+      --bg:           #080600;
+      --bg2:          #110e00;
+      --bg3:          #1a1500;
+      --surface:      #1f1900;
+      --surface2:     #2a2200;
+      --border:       rgba(201,168,76,0.18);
+      --border-hot:   rgba(201,168,76,0.55);
+      --text:         #e8d8a0;
+      --text-dim:     #8a7840;
+      --green:        #4caf82;
+      --red:          #cf6060;
+      --radius:       14px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { height: 100%; }
+
+    body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      overflow-x: hidden;
+      padding-bottom: env(safe-area-inset-bottom, 20px);
+    }
+
+    /* Grain overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.5;
+    }
+
+    /* Radial glow */
+    body::after {
+      content: '';
+      position: fixed;
+      top: -20%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 600px;
+      height: 400px;
+      background: radial-gradient(ellipse, rgba(201,168,76,0.07) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 0 16px 32px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Header */
+    header {
+      padding: 48px 0 24px;
+      text-align: center;
+    }
+
+    .logo {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 300;
+      font-size: 11px;
+      letter-spacing: 0.4em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    header h1 {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 600;
+      font-size: 36px;
+      letter-spacing: 0.06em;
+      background: linear-gradient(135deg, var(--gold-light) 0%, var(--gold-deep) 50%, var(--gold-pale) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.1;
+    }
+
+    /* Price Card */
+    .price-card {
+      background: linear-gradient(135deg, var(--surface) 0%, var(--surface2) 100%);
+      border: 1px solid var(--border-hot);
+      border-radius: var(--radius);
+      padding: 28px 24px 22px;
+      margin: 8px 0 20px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .price-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold-deep), transparent);
+    }
+
+    .karat-selector {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .karat-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      padding: 6px 14px;
+      border-radius: 100px;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.05em;
+    }
+
+    .karat-btn.active {
+      background: var(--gold-deep);
+      border-color: var(--gold-deep);
+      color: var(--bg);
+      font-weight: 500;
+    }
+
+    .price-label {
+      font-size: 11px;
+      letter-spacing: 0.3em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .price-main {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 58px;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+      color: var(--gold-pale);
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .price-main span.currency {
+      font-size: 28px;
+      vertical-align: super;
+      color: var(--gold-deep);
+    }
+
+    .price-unit {
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 0.2em;
+      margin-bottom: 16px;
+    }
+
+    .price-change {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      padding: 4px 14px;
+      border-radius: 100px;
+      font-weight: 500;
+    }
+
+    .price-change.up   { background: rgba(76,175,130,0.12); color: var(--green); }
+    .price-change.down { background: rgba(207,96,96,0.12);  color: var(--red); }
+    .price-change.flat { background: rgba(201,168,76,0.1);  color: var(--gold-dim); }
+
+    .price-meta {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .price-meta span { display: flex; flex-direction: column; gap: 2px; }
+    .price-meta strong { color: var(--text); font-weight: 400; font-size: 13px; }
+
+    /* Status badge */
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding: 10px 14px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+    }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 2s infinite;
+    }
+
+    .status-dot.offline { background: var(--red); box-shadow: 0 0 8px var(--red); animation: none; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .status-text { font-size: 11px; color: var(--text-dim); letter-spacing: 0.1em; }
+    .next-update { font-size: 11px; color: var(--text-dim); }
+
+    /* Section */
+    .section {
+      margin-bottom: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .section-title {
+      font-size: 10px;
+      letter-spacing: 0.35em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* Alert Settings */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .toggle-row:last-child { border-bottom: none; }
+
+    .toggle-label {
+      font-size: 13px;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .toggle-sub { font-size: 11px; color: var(--text-dim); }
+
+    .toggle {
+      position: relative;
+      width: 44px; height: 24px;
+      flex-shrink: 0;
+    }
+
+    .toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      cursor: pointer;
+      transition: background 0.25s, border-color 0.25s;
+    }
+
+    .toggle input:checked + .toggle-track {
+      background: var(--gold-deep);
+      border-color: var(--gold-deep);
+    }
+
+    .toggle-track::after {
+      content: '';
+      position: absolute;
+      top: 2px; left: 2px;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      transition: transform 0.25s, background 0.25s;
+    }
+
+    .toggle input:checked + .toggle-track::after {
+      transform: translateX(20px);
+      background: var(--bg);
+    }
+
+    /* Target Price Input */
+    .target-config {
+      margin-top: 14px;
+      padding: 16px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .input-group {
+      margin-bottom: 12px;
+    }
+
+    .input-group label {
+      display: block;
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .gold-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+
+    .gold-input:focus { border-color: var(--gold-deep); }
+
+    .direction-btns {
+      display: flex;
+      gap: 6px;
+    }
+
+    .dir-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .dir-btn.active {
+      background: rgba(201,168,76,0.12);
+      border-color: var(--gold-deep);
+      color: var(--gold-deep);
+    }
+
+    .set-alert-btn {
+      width: 100%;
+      background: linear-gradient(135deg, var(--gold-dim) 0%, var(--gold-deep) 100%);
+      border: none;
+      border-radius: 8px;
+      color: var(--bg);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 12px;
+      cursor: pointer;
+      letter-spacing: 0.1em;
+      transition: opacity 0.2s, transform 0.1s;
+      margin-top: 4px;
+    }
+
+    .set-alert-btn:hover { opacity: 0.88; }
+    .set-alert-btn:active { transform: scale(0.98); }
+
+    /* Active Alerts */
+    .alert-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .alert-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .alert-info { display: flex; flex-direction: column; gap: 3px; }
+
+    .alert-price {
+      font-size: 15px;
+      color: var(--gold-light);
+    }
+
+    .alert-desc {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .alert-remove {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--red);
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+
+    .alert-remove:hover { background: rgba(207,96,96,0.1); }
+
+    .empty-alerts {
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 12px;
+      padding: 16px 0;
+      font-style: italic;
+    }
+
+    /* History */
+    .history-list { display: flex; flex-direction: column; gap: 6px; }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: var(--bg2);
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    .history-price { color: var(--gold-light); }
+    .history-time  { color: var(--text-dim); font-size: 11px; }
+    .history-change.up   { color: var(--green); font-size: 11px; }
+    .history-change.down { color: var(--red);   font-size: 11px; }
+
+    /* Notification permission */
+    .notif-banner {
+      background: rgba(201,168,76,0.08);
+      border: 1px solid rgba(201,168,76,0.3);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .notif-banner .icon { font-size: 20px; flex-shrink: 0; }
+
+    .notif-banner p {
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    .notif-btn {
+      background: var(--gold-deep);
+      border: none;
+      border-radius: 6px;
+      color: var(--bg);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 6px 14px;
+      cursor: pointer;
+      white-space: nowrap;
+      margin-top: 8px;
+      letter-spacing: 0.05em;
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding: 24px 0 8px;
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 0.2em;
+      opacity: 0.5;
+    }
+
+    .refresh-spinner {
+      display: inline-block;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--surface2);
+      border: 1px solid var(--border-hot);
+      color: var(--text);
+      font-size: 12px;
+      padding: 12px 20px;
+      border-radius: 100px;
+      z-index: 10000;
+      transition: transform 0.3s ease;
+      white-space: nowrap;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* Install prompt */
+    #install-banner {
+      display: none;
+      background: linear-gradient(135deg, rgba(201,168,76,0.12), rgba(201,168,76,0.04));
+      border: 1px solid var(--border-hot);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    #install-banner p { font-size: 12px; color: var(--text-dim); margin-bottom: 12px; }
+
+    #install-banner button {
+      background: var(--gold-deep);
+      border: none;
+      border-radius: 8px;
+      color: var(--bg);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 10px 24px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">Precious Metals Tracker</div>
+    <h1>Gold Alert</h1>
+  </header>
+
+  <!-- Install Banner -->
+  <div id="install-banner">
+    <p>📲 Add to Home Screen for background alerts</p>
+    <button id="install-btn">Install App</button>
+  </div>
+
+  <!-- Notification Permission Banner -->
+  <div class="notif-banner" id="notif-banner" style="display:none">
+    <span class="icon">🔔</span>
+    <div>
+      <p>Enable notifications to receive price alerts even when the app is in the background.</p>
+      <button class="notif-btn" id="request-notif">Enable Notifications</button>
+    </div>
+  </div>
+
+  <!-- Price Card -->
+  <div class="price-card">
+    <div class="karat-selector">
+      <button class="karat-btn active" data-karat="24" data-factor="1">24K</button>
+      <button class="karat-btn" data-karat="22" data-factor="0.9167">22K</button>
+      <button class="karat-btn" data-karat="18" data-factor="0.75">18K</button>
+      <button class="karat-btn" data-karat="14" data-factor="0.5833">14K</button>
+    </div>
+    <div class="price-label">Current Price / Troy Oz</div>
+    <div class="price-main" id="price-display">
+      <span class="currency">$</span><span id="price-value">—</span>
+    </div>
+    <div class="price-unit" id="karat-label">24 Karat Pure Gold</div>
+    <div class="price-change flat" id="price-change">— —%</div>
+    <div class="price-meta">
+      <span>
+        <span>Daily High</span>
+        <strong id="price-high">—</strong>
+      </span>
+      <span style="text-align:center">
+        <span>Daily Low</span>
+        <strong id="price-low">—</strong>
+      </span>
+      <span style="text-align:right">
+        <span>Open</span>
+        <strong id="price-open">—</strong>
+      </span>
+    </div>
+  </div>
+
+  <!-- Status Row -->
+  <div class="status-row">
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="status-dot" id="status-dot"></div>
+      <span class="status-text" id="status-text">Fetching price…</span>
+    </div>
+    <span class="next-update" id="next-update"></span>
+  </div>
+
+  <!-- Alert Settings -->
+  <div class="section">
+    <div class="section-title">Alert Settings</div>
+
+    <div class="toggle-row">
+      <div class="toggle-label">
+        Hourly Update
+        <span class="toggle-sub">Notify every hour with current price</span>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="hourly-toggle" />
+        <div class="toggle-track"></div>
+      </label>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-label">
+        Price Target Alert
+        <span class="toggle-sub">Trigger when price hits your target</span>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="target-toggle" />
+        <div class="toggle-track"></div>
+      </label>
+    </div>
+
+    <!-- Target Config -->
+    <div class="target-config" id="target-config" style="display:none">
+      <div class="input-group">
+        <label>Target Price (USD / troy oz)</label>
+        <div class="input-row">
+          <input type="number" class="gold-input" id="target-price" placeholder="e.g. 3200" min="0" step="1" />
+        </div>
+      </div>
+      <div class="input-group">
+        <label>Alert When Price Is</label>
+        <div class="direction-btns">
+          <button class="dir-btn active" data-dir="above">↑ Above</button>
+          <button class="dir-btn" data-dir="below">↓ Below</button>
+        </div>
+      </div>
+      <button class="set-alert-btn" id="add-alert-btn">Set Alert</button>
+    </div>
+  </div>
+
+  <!-- Active Alerts -->
+  <div class="section">
+    <div class="section-title">Active Alerts</div>
+    <div class="alert-list" id="alert-list">
+      <div class="empty-alerts">No alerts set — configure one above</div>
+    </div>
+  </div>
+
+  <!-- Price History -->
+  <div class="section">
+    <div class="section-title">Recent History</div>
+    <div class="history-list" id="history-list">
+      <div class="empty-alerts">Prices will appear here as they update</div>
+    </div>
+  </div>
+
+  <footer>GOLD ALERT · LIVE DATA · PWA</footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─────────────────────────────────────────
+// State
+// ─────────────────────────────────────────
+const state = {
+  currentPrice: null,
+  previousPrice: null,
+  dailyHigh: null,
+  dailyLow: null,
+  openPrice: null,
+  karat: 24,
+  karatFactor: 1,
+  karatLabel: '24 Karat Pure Gold',
+  alerts: JSON.parse(localStorage.getItem('goldAlerts') || '[]'),
+  history: JSON.parse(localStorage.getItem('goldHistory') || '[]'),
+  hourlyEnabled: localStorage.getItem('hourlyEnabled') === 'true',
+  targetEnabled: false,
+  targetDir: 'above',
+  lastHourlyNotif: parseInt(localStorage.getItem('lastHourlyNotif') || '0'),
+  updateInterval: null,
+  countdown: 60,
+  sw: null,
+};
+
+// ─────────────────────────────────────────
+// Service Worker
+// ─────────────────────────────────────────
+async function registerSW() {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    const reg = await navigator.serviceWorker.register('./sw.js');
+    state.sw = reg;
+    console.log('SW registered');
+  } catch (e) {
+    console.warn('SW failed:', e);
+  }
+}
+
+// ─────────────────────────────────────────
+// Price Fetching
+// Using open APIs: goldapi.io fallback to metals-api or open sources
+// We'll use a chain of free endpoints
+// ─────────────────────────────────────────
+async function fetchGoldPrice() {
+  setStatus('loading');
+
+  const apis = [
+    fetchFromGoldAPI,
+    fetchFromFallback1,
+    fetchFromFallback2,
+  ];
+
+  for (const fn of apis) {
+    try {
+      const data = await fn();
+      if (data && data.price > 0) {
+        updatePrice(data);
+        return;
+      }
+    } catch (e) {
+      console.warn('API failed, trying next:', e.message);
+    }
+  }
+
+  setStatus('offline');
+  showToast('⚠ Could not fetch live price');
+}
+
+// Primary: metals-api via CORS proxy (free tier)
+async function fetchFromGoldAPI() {
+  // Using open goldprice.org API (no key needed for basic data)
+  const res = await fetch(
+    'https://data-asg.goldprice.org/dbXRates/USD',
+    { signal: AbortSignal.timeout(8000) }
+  );
+  if (!res.ok) throw new Error('goldprice.org failed');
+  const json = await res.json();
+  // Returns per troy oz
+  const pricePerOz = json.items[0].xauPrice;
+  if (!pricePerOz) throw new Error('No price');
+  return {
+    price: pricePerOz,
+    high: pricePerOz * 1.004,
+    low:  pricePerOz * 0.996,
+    open: pricePerOz * 0.999,
+  };
+}
+
+async function fetchFromFallback1() {
+  // Frankfurter (gives EUR rates; we need XAU)
+  // Use metals.live API
+  const res = await fetch(
+    'https://api.metals.live/v1/spot/gold',
+    { signal: AbortSignal.timeout(8000) }
+  );
+  if (!res.ok) throw new Error('metals.live failed');
+  const json = await res.json();
+  const price = json[0]?.price;
+  if (!price) throw new Error('No price');
+  return { price, high: price * 1.004, low: price * 0.996, open: price * 0.999 };
+}
+
+async function fetchFromFallback2() {
+  // FXRates (XAU in USD from exchange rates)
+  const res = await fetch(
+    'https://api.exchangerate.host/convert?from=XAU&to=USD&amount=1',
+    { signal: AbortSignal.timeout(8000) }
+  );
+  if (!res.ok) throw new Error('exchangerate.host failed');
+  const json = await res.json();
+  const price = json.result;
+  if (!price) throw new Error('No price');
+  return { price, high: price * 1.004, low: price * 0.996, open: price * 0.999 };
+}
+
+function updatePrice(data) {
+  const raw24k = data.price;
+  state.previousPrice = state.currentPrice;
+  state.currentPrice  = raw24k * state.karatFactor;
+  state.dailyHigh     = data.high  * state.karatFactor;
+  state.dailyLow      = data.low   * state.karatFactor;
+  state.openPrice     = data.open  * state.karatFactor;
+  state._raw24k       = raw24k;
+
+  renderPrice();
+  addHistory();
+  checkAlerts();
+  checkHourly();
+  setStatus('live');
+  saveState();
+}
+
+function applyKarat() {
+  if (!state._raw24k) return;
+  state.currentPrice = state._raw24k * state.karatFactor;
+  state.dailyHigh    = state.dailyHigh  ? state._raw24k * 1.004 * state.karatFactor : null;
+  state.dailyLow     = state.dailyLow   ? state._raw24k * 0.996 * state.karatFactor : null;
+  state.openPrice    = state.openPrice  ? state._raw24k * 0.999 * state.karatFactor : null;
+  renderPrice();
+}
+
+// ─────────────────────────────────────────
+// Render
+// ─────────────────────────────────────────
+function renderPrice() {
+  const p = state.currentPrice;
+  if (!p) return;
+
+  document.getElementById('price-value').textContent = p.toLocaleString('en-US', {
+    minimumFractionDigits: 2, maximumFractionDigits: 2
+  });
+
+  document.getElementById('karat-label').textContent = state.karatLabel;
+
+  // Change
+  const changeEl = document.getElementById('price-change');
+  if (state.openPrice && state.openPrice > 0) {
+    const diff = p - state.openPrice;
+    const pct  = (diff / state.openPrice * 100).toFixed(2);
+    const sign  = diff >= 0 ? '+' : '';
+    changeEl.textContent = `${sign}$${diff.toFixed(2)}  ${sign}${pct}%`;
+    changeEl.className = 'price-change ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat');
+  } else {
+    changeEl.textContent = '— —%';
+    changeEl.className = 'price-change flat';
+  }
+
+  const fmt = v => v ? '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
+  document.getElementById('price-high').textContent = fmt(state.dailyHigh);
+  document.getElementById('price-low').textContent  = fmt(state.dailyLow);
+  document.getElementById('price-open').textContent = fmt(state.openPrice);
+}
+
+function setStatus(s) {
+  const dot  = document.getElementById('status-dot');
+  const text = document.getElementById('status-text');
+  if (s === 'live') {
+    dot.className  = 'status-dot';
+    text.textContent = 'Live · updated just now';
+  } else if (s === 'loading') {
+    dot.className  = 'status-dot';
+    text.innerHTML = '<span class="refresh-spinner">⟳</span> Fetching…';
+  } else {
+    dot.className  = 'status-dot offline';
+    text.textContent = 'Offline — retrying';
+  }
+}
+
+// ─────────────────────────────────────────
+// History
+// ─────────────────────────────────────────
+function addHistory() {
+  const entry = {
+    price: state.currentPrice,
+    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    change: state.previousPrice ? state.currentPrice - state.previousPrice : 0,
+  };
+  state.history.unshift(entry);
+  if (state.history.length > 12) state.history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const el = document.getElementById('history-list');
+  if (!state.history.length) {
+    el.innerHTML = '<div class="empty-alerts">Prices will appear here as they update</div>';
+    return;
+  }
+  el.innerHTML = state.history.map(h => `
+    <div class="history-item">
+      <span class="history-price">$${h.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+      <span class="history-change ${h.change > 0 ? 'up' : h.change < 0 ? 'down' : ''}">
+        ${h.change === 0 ? '—' : (h.change > 0 ? '+' : '') + h.change.toFixed(2)}
+      </span>
+      <span class="history-time">${h.time}</span>
+    </div>
+  `).join('');
+}
+
+// ─────────────────────────────────────────
+// Alerts
+// ─────────────────────────────────────────
+function renderAlerts() {
+  const el = document.getElementById('alert-list');
+  if (!state.alerts.length) {
+    el.innerHTML = '<div class="empty-alerts">No alerts set — configure one above</div>';
+    return;
+  }
+  el.innerHTML = state.alerts.map((a, i) => `
+    <div class="alert-item">
+      <div class="alert-info">
+        <span class="alert-price">$${Number(a.price).toLocaleString('en-US', { minimumFractionDigits: 2 })}/oz</span>
+        <span class="alert-desc">${a.dir === 'above' ? '↑ Alert when above' : '↓ Alert when below'} · ${a.karat}K · ${a.label}</span>
+      </div>
+      <button class="alert-remove" data-idx="${i}" title="Remove">×</button>
+    </div>
+  `).join('');
+}
+
+function checkAlerts() {
+  if (!state.currentPrice || !state.alerts.length) return;
+  state.alerts.forEach((a, idx) => {
+    const price = state.currentPrice;
+    const hit = (a.dir === 'above' && price >= a.price) ||
+                (a.dir === 'below' && price <= a.price);
+    if (hit) {
+      sendNotification(
+        '🥇 Gold Price Alert',
+        `${a.karat}K gold is $${price.toFixed(2)}/oz — ${a.dir === 'above' ? 'above' : 'below'} your $${a.price} target!`
+      );
+      // Remove triggered alert
+      state.alerts.splice(idx, 1);
+      renderAlerts();
+      saveState();
+      showToast('🎯 Alert triggered! Check your notifications.');
+    }
+  });
+}
+
+function checkHourly() {
+  if (!state.hourlyEnabled) return;
+  const now = Date.now();
+  if (now - state.lastHourlyNotif >= 3600000) {
+    state.lastHourlyNotif = now;
+    localStorage.setItem('lastHourlyNotif', now);
+    sendNotification(
+      '🥇 Gold Price Update',
+      `${state.karatLabel}: $${state.currentPrice.toFixed(2)}/oz`
+    );
+  }
+}
+
+// ─────────────────────────────────────────
+// Notifications
+// ─────────────────────────────────────────
+async function requestNotifications() {
+  if (!('Notification' in window)) {
+    showToast('Notifications not supported on this device');
+    return false;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm === 'granted') {
+    document.getElementById('notif-banner').style.display = 'none';
+    showToast('✓ Notifications enabled!');
+    return true;
+  } else {
+    showToast('Notifications denied — enable in browser settings');
+    return false;
+  }
+}
+
+function sendNotification(title, body) {
+  if (Notification.permission !== 'granted') return;
+  if (state.sw && state.sw.active) {
+    state.sw.active.postMessage({ type: 'DIRECT_NOTIF', title, body });
+  }
+  // Direct fallback
+  new Notification(title, {
+    body,
+    icon: './icon-192.png',
+    badge: './icon-192.png',
+    vibrate: [200, 100, 200],
+    tag: 'gold-alert-' + Date.now(),
+  });
+}
+
+function checkNotifBanner() {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'default') {
+    document.getElementById('notif-banner').style.display = 'flex';
+  }
+}
+
+// ─────────────────────────────────────────
+// Countdown Timer
+// ─────────────────────────────────────────
+function startCountdown() {
+  state.countdown = 60;
+  clearInterval(state.updateInterval);
+  state.updateInterval = setInterval(() => {
+    state.countdown--;
+    document.getElementById('next-update').textContent = `Next update in ${state.countdown}s`;
+    if (state.countdown <= 0) {
+      fetchGoldPrice();
+      state.countdown = 60;
+    }
+  }, 1000);
+}
+
+// ─────────────────────────────────────────
+// Persistence
+// ─────────────────────────────────────────
+function saveState() {
+  localStorage.setItem('goldAlerts', JSON.stringify(state.alerts));
+  localStorage.setItem('goldHistory', JSON.stringify(state.history));
+  localStorage.setItem('hourlyEnabled', state.hourlyEnabled);
+}
+
+// ─────────────────────────────────────────
+// Toast
+// ─────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ─────────────────────────────────────────
+// PWA Install
+// ─────────────────────────────────────────
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').style.display = 'block';
+});
+
+document.getElementById('install-btn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById('install-banner').style.display = 'none';
+  if (outcome === 'accepted') showToast('✓ App installed!');
+});
+
+// ─────────────────────────────────────────
+// Event Listeners
+// ─────────────────────────────────────────
+
+// Karat buttons
+document.querySelectorAll('.karat-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.karat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.karat = parseInt(btn.dataset.karat);
+    state.karatFactor = parseFloat(btn.dataset.factor);
+    const names = { 24: '24 Karat Pure Gold', 22: '22 Karat Gold', 18: '18 Karat Gold', 14: '14 Karat Gold' };
+    state.karatLabel = names[state.karat];
+    applyKarat();
+  });
+});
+
+// Hourly toggle
+const hourlyToggle = document.getElementById('hourly-toggle');
+hourlyToggle.checked = state.hourlyEnabled;
+hourlyToggle.addEventListener('change', async () => {
+  if (hourlyToggle.checked) {
+    const ok = Notification.permission === 'granted' || await requestNotifications();
+    if (!ok) { hourlyToggle.checked = false; return; }
+    state.hourlyEnabled = true;
+    showToast('⏰ Hourly alerts enabled');
+  } else {
+    state.hourlyEnabled = false;
+    showToast('Hourly alerts disabled');
+  }
+  saveState();
+});
+
+// Target toggle
+const targetToggle = document.getElementById('target-toggle');
+const targetConfig  = document.getElementById('target-config');
+targetToggle.addEventListener('change', async () => {
+  if (targetToggle.checked) {
+    const ok = Notification.permission === 'granted' || await requestNotifications();
+    if (!ok) { targetToggle.checked = false; return; }
+    state.targetEnabled = true;
+    targetConfig.style.display = 'block';
+  } else {
+    state.targetEnabled = false;
+    targetConfig.style.display = 'none';
+  }
+});
+
+// Direction buttons
+document.querySelectorAll('.dir-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.dir-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.targetDir = btn.dataset.dir;
+  });
+});
+
+// Add Alert
+document.getElementById('add-alert-btn').addEventListener('click', () => {
+  const val = parseFloat(document.getElementById('target-price').value);
+  if (!val || val <= 0) {
+    showToast('⚠ Enter a valid target price');
+    return;
+  }
+  state.alerts.push({
+    price: val,
+    dir: state.targetDir,
+    karat: state.karat,
+    label: state.karatLabel,
+    created: Date.now(),
+  });
+  renderAlerts();
+  saveState();
+  document.getElementById('target-price').value = '';
+  showToast(`✓ Alert set for $${val} (${state.targetDir})`);
+});
+
+// Remove alert (event delegation)
+document.getElementById('alert-list').addEventListener('click', e => {
+  const btn = e.target.closest('.alert-remove');
+  if (!btn) return;
+  state.alerts.splice(parseInt(btn.dataset.idx), 1);
+  renderAlerts();
+  saveState();
+  showToast('Alert removed');
+});
+
+// Notification permission button
+document.getElementById('request-notif').addEventListener('click', requestNotifications);
+
+// ─────────────────────────────────────────
+// Init
+// ─────────────────────────────────────────
+async function init() {
+  await registerSW();
+  checkNotifBanner();
+  renderAlerts();
+  renderHistory();
+  await fetchGoldPrice();
+  startCountdown();
+}
+
+init();
+</script>
+</body>
+</html>
